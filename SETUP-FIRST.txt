@@ -1,0 +1,60 @@
+==========================================================
+ FlowForge — Windows Quick Start (Company Workspaces)
+==========================================================
+
+This ZIP has package.json, backend\ and frontend\ at its top level.
+Open PowerShell in the folder containing package.json.
+
+1) Install packages:
+
+     npm install
+
+2) Create the private backend config file:
+
+     Copy-Item backend\.env.example backend\.env
+     notepad backend\.env
+
+   Fill these values locally (do not paste them into chat or include backend\.env in a ZIP):
+     MONGO_URI=mongodb://127.0.0.1:27017/flowforge_saas
+       Use a running local MongoDB or your MongoDB Atlas URI.
+       flowforge_saas is a fresh database name; old flowforge demo data is left untouched.
+     JWT_SECRET=<unique random secret>
+       Generate with:
+       node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+     EMAIL_PROVIDER=gmail
+     GMAIL_USER=<your sending Gmail address>
+     GMAIL_APP_PASSWORD=<new Google App Password, not the normal Gmail password>
+     EMAIL_FROM="FlowForge <same Gmail address>"
+     DEV_AUTO_VERIFY=false
+
+   Gmail requires Google 2-Step Verification and an App Password.
+   Never share the App Password or commit backend\.env.
+
+3) Start the app:
+
+     npm run dev
+
+   Website: http://localhost:5173
+   API:     http://localhost:5000
+   Swagger: http://localhost:5000/api/docs
+
+4) Create a company workspace from the signup page:
+   - Enter company/workspace name, your name, email and password.
+   - The first signup becomes Admin for that company only.
+   - Each company signup gets a private workspace. Companies cannot see each other's
+     users, projects, tasks, activity or notifications.
+   - An Admin can add colleagues from Team. Invite emails tell them to use
+     “Forgot password” to set a password and verify their email.
+   - Admins can promote other company members to Admin or Manager.
+
+5) Real data is saved in the MongoDB database specified by MONGO_URI.
+   Local MongoDB is only on this computer. For a shared public app, deploy the backend
+   and use MongoDB Atlas. All company workspaces share the database safely through
+   server-enforced workspaceId scoping.
+
+No demo users/projects are inserted on startup. The legacy seed command is now a
+non-destructive no-op and does not clear or create data. For a clean install, use
+flowforge_saas; old flowforge data remains untouched. If you want to keep using an old
+single-workspace database, read docs\LEGACY-DATA-MIGRATION.md first and run its dry run
+before the explicit --apply step. Do not change old databases without a backup.
+==========================================================

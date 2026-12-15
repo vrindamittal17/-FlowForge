@@ -1,0 +1,35 @@
+# Render Blueprint — deploys the FlowForge backend (Express + Socket.IO) as a web service.
+# How to use: Render Dashboard -> New -> Blueprint -> pick this repo -> it reads this file.
+# You still must set the secret env vars marked sync:false in the Render dashboard.
+services:
+  - type: web
+    name: flowforge-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: EMAIL_PROVIDER
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: GMAIL_USER
+        sync: false
+      - key: GMAIL_APP_PASSWORD
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
