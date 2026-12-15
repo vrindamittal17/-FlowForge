@@ -1,51 +1,54 @@
 # FlowForge — Build & Verification Report
 
-**Status:** multi-company workspace implementation completed in the local project source; tests and workspace builds verified. No production deployment has been performed.
+**Status:** Vercel-only deployment adaptation prepared in this copy from the current `vrindamittal17/-FlowForge` `main` source. **No changes were pushed to GitHub and no Vercel project/deployment was created.**
 
-## What is included
+## Vercel deployment adaptation
+
+- Added a root `vercel.json` using Vercel Services to build the `frontend/` Vite app and `backend/` Express app in one Vercel project, with one public URL and `/api/*` + `/socket.io/*` routing to the backend.
+- Added `backend/src/vercel.ts`, which exports the Express HTTP server for Vercel without calling `listen()`. The existing `backend/src/server.ts` remains the local development entrypoint.
+- Added per-request MongoDB connection reuse with a small Mongoose pool for serverless instances. Production now requires explicit `MONGO_URI` and `JWT_SECRET` instead of falling back to local/dev values.
+- Configured Socket.IO for WebSocket-only client transport and added an optional Redis adapter. Configure `REDIS_URL` for reliable room broadcasts across Vercel instances; without it, realtime delivery is local-instance only.
+- Updated the deployment guide, environment examples, README, and smoke-test script for a single Vercel URL. Removed the frontend-only Vercel config and the unused Render Blueprint from this copy.
+- Vercel Services are currently documented by Vercel as Beta. The actual Vercel deployment and Marketplace variables still need to be set up in the user's account.
+
+## Verification performed on this copy
+
+- `npm test --workspace backend`: **34/34 tests passed** (auth, RBAC/tenant isolation, migration, Socket.IO authorization).
+- `npm run build --workspace backend`: passed with the Redis adapter and Vercel server entrypoint.
+- `NODE_OPTIONS=--max-old-space-size=256 npx tsc -b --pretty false` from `frontend/`: passed.
+- Frontend Vite production build attempt timed out after Vite transformed 2,123 modules; no successful final Vite build was confirmed in this sandbox.
+- Root `vercel.json` parsed as valid JSON. No Vercel Services build, MongoDB Atlas connection, Redis connection, or live deployment has been tested.
+- `npm install` reported 13 dependency audit findings (7 moderate, 2 high, 4 critical); they were not auto-fixed because automatic upgrades could introduce breaking changes.
+
+## Existing application behavior retained
 
 ### Multi-company backend
-- Added a `Workspace` (company) model. Each successful public signup creates a new private workspace, with its first user as that company's Admin.
-- Added `workspaceId` to users, projects, tasks, activities and notifications.
-- Auth middleware derives the workspace from the current database user, not from client-supplied workspace IDs or a stale role claim.
-- Project, task, team, dashboard, analytics, activity, notification and Socket.IO data paths are workspace-scoped.
-- Company Admins can invite colleagues, promote people in that company to Admin/Manager, and administer only their own workspace.
-- Cross-company project/task access and cross-company member assignment are rejected. Removing a project member revokes that member's active project socket room; removing an account disconnects its active sockets.
-- Workspace name is captured during signup and shown in the app shell.
+- Each public signup creates a private workspace, with its first user as Admin.
+- Users, projects, tasks, activity, notifications, dashboards, analytics, and socket project rooms remain workspace-scoped.
+- Workspace-member removal and account changes revoke active socket access.
+- The legacy migration remains opt-in and non-destructive; see `docs/LEGACY-DATA-MIGRATION.md`.
 
 ### Email and onboarding
-- Kept Gmail SMTP (Nodemailer), Resend, email verification, resend-verification and password reset.
-- Admin invites create an unverified company-local member. The invitee uses Forgot password to set a password; a valid reset code verifies their email.
-- Tests cover invite → password reset → verified login and make sure role updates do not return code hashes.
-- Credentials belong only in the private local `backend/.env`; no credentials are included in the project ZIP. Successful Gmail delivery is still dependent on a valid, newly generated App Password and has not been confirmed in this environment.
+- Email verification, resend-verification, invitations, password reset, Gmail SMTP, and Resend flows remain in the source.
+- Production email delivery still requires valid provider environment variables. Keep passwords/API keys in Vercel environment variables only.
+- The seed script remains a safe no-op; there are no shared demo accounts.
 
-### No demo records; preserve existing data
-- The legacy `npm run seed --workspace backend` command is a safe no-op. It does not connect to or modify a database.
-- New installations use `flowforge_saas`; old `flowforge` data is left untouched by default.
-- Added an opt-in legacy migration in `backend/src/migrations/legacyWorkspace.ts`, with a dry-run-first CLI and guide at `docs/LEGACY-DATA-MIGRATION.md`. It adds `workspaceId` values to unscoped legacy records and promotes a selected existing user to Admin; it deletes no records. It refuses an unmarked database that already contains workspace-scoped data. Because the old schema had no company ownership field, the migration can only attach old data to one legacy workspace; do not use it if records belong to multiple companies.
+## Deployment prerequisites
 
-## Verification performed
+For the one-project Vercel deployment, configure MongoDB Atlas (`MONGO_URI`), a production `JWT_SECRET`, email-provider settings, and a Redis Marketplace connection URL (`REDIS_URL`) for cross-instance realtime. MongoDB Atlas and Redis remain external managed data services, even when provisioned through Vercel Marketplace. Follow `docs/DEPLOYMENT.md`.
 
-- `npm test`: **34/34 tests passed** (auth, RBAC, cross-company API isolation, invitation/password-reset onboarding, workspace-member removal, Socket.IO authorization, and legacy migration behavior).
-- `npm run build --workspace backend`: passed.
-- The frontend production build passed once earlier with the existing Vite large-chunk advisory. After the only later frontend change (role-help copy), `NODE_OPTIONS=--max-old-space-size=256 npx tsc -b --pretty false` passed.
-- Subsequent Vite production-build retries and a combined workspace-build attempt were killed by sandbox memory pressure (exit code 137). No frontend logic changed after the successful Vite build; the final copy-only change type-checks.
-- No live production smoke test or manual two-company deployment check was run. The exact manual isolation checklist is in `docs/DEPLOYMENT.md`.
+## Product defaults not explicitly confirmed
 
-## Product defaults that were not confirmed
+- Public self-service company signup (first user becomes Admin).
+- One workspace per account; the same email cannot join another company.
+- Any unscoped legacy records are only safe to group into one workspace if they truly belonged to one company.
 
-The earlier clarification questions were skipped, so these are implementation defaults rather than user-confirmed product choices:
+## Local development
 
-- public self-service company signup (first user becomes Admin);
-- one workspace per user account (the same email cannot join another company);
-- grouping any eligible legacy, unscoped data into one workspace only.
-
-## Start fresh locally (Windows)
-
-1. Extract the ZIP and open PowerShell in the directory containing `package.json`.
+1. Extract the project and open PowerShell in the directory containing the root `package.json`.
 2. Run `npm install`.
-3. Create/update `backend/.env` using `backend/.env.example`. Use `MONGO_URI=mongodb://127.0.0.1:27017/flowforge_saas` (or Atlas), set a unique `JWT_SECRET`, and configure email credentials locally.
+3. Copy `backend/.env.example` to `backend/.env`, set a local/Atlas `MONGO_URI`, a unique `JWT_SECRET`, and email settings. Redis is optional locally.
 4. Run `npm run dev` and open `http://localhost:5173`.
-5. Sign up with a company name; that user becomes the company's Admin. Add colleagues from the Team page.
+5. Sign up with a company name; that account becomes the company's Admin.
 
-If you have existing data, read `docs/LEGACY-DATA-MIGRATION.md` and back up first. Do not run any destructive seed script from an older ZIP; the current seed command is intentionally non-destructive.
+Do not run the legacy migration against production without reviewing its guide and taking a database backup.

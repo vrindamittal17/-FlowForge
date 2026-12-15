@@ -5,6 +5,8 @@ import swaggerUi from 'swagger-ui-express';
 import { env } from './config/env';
 import { swaggerSpec } from './config/swagger';
 import { apiLimiter } from './middleware/rateLimit';
+import { connectDB } from './config/db';
+import { waitForRealtimeReady } from './sockets/realtime';
 import { notFound, errorHandler } from './middleware/error';
 import authRoutes from './routes/auth.routes';
 import userRoutes from './routes/user.routes';
@@ -35,6 +37,15 @@ export function createApp(): Express {
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
     customSiteTitle: 'FlowForge API Docs',
   }));
+
+  // Serverless Functions may start cold or handle multiple requests per instance.
+  // Reuse the MongoDB connection and initialize the optional shared Socket.IO
+  // adapter before controllers emit room events.
+  app.use('/api', (_req, _res, next) => {
+    Promise.all([connectDB(), waitForRealtimeReady()])
+      .then(() => next())
+      .catch(next);
+  });
 
   app.use('/api', apiLimiter);
   app.use('/api/auth', authRoutes);
