@@ -44,8 +44,8 @@ A full-stack SaaS-style workspace where teams create projects, organize and assi
 | Layer | Tools |
 |---|---|
 | Frontend | React 18, TypeScript, Vite, Tailwind CSS, React Router, Axios, Recharts, @dnd-kit, socket.io-client |
-| Backend | Node.js, Express, TypeScript, JWT, bcryptjs, Socket.IO, express-rate-limit, helmet, swagger-jsdoc |
-| Database | MongoDB + Mongoose |
+| Backend | Node.js, Express, TypeScript, JWT, bcryptjs, Socket.IO, Redis adapter, express-rate-limit, helmet, swagger-jsdoc |
+| Database | MongoDB + Mongoose; Redis is used for cross-instance realtime delivery |
 | Email | Gmail SMTP (Nodemailer) or Resend |
 | Docs | Swagger UI at `/api/docs` |
 
@@ -53,7 +53,7 @@ A full-stack SaaS-style workspace where teams create projects, organize and assi
 
 ```
 flowforge/
-├── backend/                 # Express + TS API (port 5000)
+├── backend/                 # Express + TS API (port 5000 locally; Vercel Service in production)
 │   └── src/
 │       ├── config/          # env, db, swagger
 │       ├── controllers/     # auth, users, projects, tasks, dashboard, analytics, notifications
@@ -66,7 +66,8 @@ flowforge/
 │       ├── test/            # vitest + supertest suite (34 tests, includes tenant isolation and migration)
 │       ├── seed.ts          # safe no-op; no demo data is created
 │       ├── migrate-legacy-workspace.ts # guarded, opt-in legacy backfill CLI
-│       └── server.ts
+│       ├── server.ts       # local long-running development server
+│       └── vercel.ts       # Vercel Express + WebSocket entrypoint
 ├── frontend/                # React + TS + Vite + Tailwind (port 5173)
 │   └── src/
 │       ├── api/             # axios client + error normalizer
@@ -74,6 +75,7 @@ flowforge/
 │       ├── context/         # Auth, Toast, Socket, Notifications
 │       └── pages/           # auth/*, Dashboard, Projects, ProjectDetails, Tasks, Team, Analytics, Activity, Profile
 ├── docs/screenshots/
+├── vercel.json              # one Vercel project: frontend + backend services/routes
 └── package.json             # npm workspaces + concurrently
 ```
 
@@ -156,16 +158,17 @@ The existing UI and real-time features are retained. The multi-company edits wer
 
 ## Deployment
 
-**Full click-by-click runbook: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)** (free tier, ~25 min)
+**Single-project Vercel runbook:** [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
 
-TL;DR:
-1. **MongoDB Atlas** — cluster + DB user, Network Access allowlist, set `MONGO_URI` with `/flowforge_saas` as the database name
-2. **Render** (backend) — New → Blueprint → picks up `render.yaml`; set `MONGO_URI`, `JWT_SECRET`, `CORS_ORIGINS`, `CLIENT_URL` and the chosen email-provider environment variables.
-3. **Vercel** (frontend) — root dir `frontend`, env `VITE_API_URL` + `VITE_SOCKET_URL` = Render URL; `frontend/vercel.json` handles SPA rewrites
-4. **Email delivery** — Gmail SMTP can be configured for low-volume testing; for a public production app, prefer Resend or another transactional provider with a verified domain.
-5. **Verify** — `node scripts/smoke-test.mjs <api-url> <frontend-url>` → health, docs, company registration/auth, CORS and frontend checks, then manual tenant-isolation checks
+FlowForge is configured for **one Vercel project and one shareable `vercel.app` URL**. The root `vercel.json` builds a Vite frontend service and an Express backend service, then routes `/api/*` and `/socket.io/*` to the backend. This uses [Vercel Services](https://vercel.com/docs/services), currently in Beta; the frontend and backend are both on Vercel, not split across providers.
 
-Socket.IO runs on the same port as the API — no extra configuration.
+Setup at a glance:
+1. Import the GitHub repository into Vercel from the **repository root**; do not set the project root to `frontend/`.
+2. Connect **MongoDB Atlas** and set production environment variables (`MONGO_URI`, `JWT_SECRET`, email settings, and the public app URL). MongoDB remains an external database service.
+3. Connect a Redis database through the Vercel Marketplace and set `REDIS_URL` for reliable real-time room broadcasts across function instances.
+4. Deploy, then run `node scripts/smoke-test.mjs https://<your-project>.vercel.app` and complete the two-company isolation checks in the runbook.
+
+Vercel WebSocket connections can close at the Function duration limit, so the Socket.IO client reconnects and rejoins project rooms. Redis is used to share room events between instances; without `REDIS_URL`, realtime delivery is local-instance only. See [Vercel WebSockets](https://vercel.com/docs/functions/websockets).
 
 ## Security practices
 

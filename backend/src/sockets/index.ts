@@ -1,10 +1,11 @@
 import { Server, Socket } from 'socket.io';
 import type { Server as HttpServer } from 'http';
+import { connectDB } from '../config/db';
+import { env } from '../config/env';
 import { verifyToken } from '../middleware/auth';
 import { Project } from '../models/Project';
 import { User } from '../models/User';
-import { setIO } from './realtime';
-import { env } from '../config/env';
+import { setIO, waitForRealtimeReady } from './realtime';
 
 interface SocketUser {
   id: string;
@@ -23,17 +24,23 @@ interface AuthedSocket extends Socket {
  *  - Each socket joins its own personal room ("user:<id>") for notifications
  *  - Project rooms ("project:<id>") are joined ONLY after a membership check
  *  - No project data is ever broadcast to sockets that are not in the room
+ *
+ * Vercel routes /socket.io/* to the backend service. The browser uses the
+ * WebSocket transport directly because function instances are not sticky.
  */
 export function initSockets(httpServer: HttpServer): Server {
   const io = new Server(httpServer, {
+    path: '/socket.io',
     cors: { origin: env.corsOrigins.includes('*') ? true : env.corsOrigins, credentials: true },
   });
 
   setIO(io);
 
   // Authenticate on handshake: reject connections without a valid token.
+  // Mongoose and Redis are initialized lazily and reused by warm function instances.
   io.use(async (socket, next) => {
     try {
+      await Promise.all([connectDB(), waitForRealtimeReady()]);
       const token = (socket.handshake.auth?.token as string | undefined) ?? '';
       if (!token) return next(new Error('UNAUTHORIZED'));
       const payload = verifyToken(token);

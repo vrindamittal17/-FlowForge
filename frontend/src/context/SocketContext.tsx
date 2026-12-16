@@ -15,8 +15,13 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
   const socket = useMemo(() => {
     if (!token) return null;
-    const url = import.meta.env.VITE_SOCKET_URL || undefined; // undefined -> same origin (Vite proxy in dev)
-    const s = io(url, { auth: { token }, transports: ['websocket', 'polling'] });
+    const url = import.meta.env.VITE_SOCKET_URL || undefined; // undefined -> same origin (Vite proxy in dev and Vercel Services)
+    const s = io(url, {
+      path: '/socket.io',
+      auth: { token },
+      // Vercel WebSockets are instance-pinned; polling fallback is not sticky across functions.
+      transports: ['websocket'],
+    });
     socketRef.current = s;
     return s;
   }, [token]);

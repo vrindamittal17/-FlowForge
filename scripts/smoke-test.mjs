@@ -4,15 +4,16 @@
  * Verifies a deployed multi-company FlowForge API (workspace signup, auth state machine, CORS).
  *
  * Usage:
- *   node scripts/smoke-test.mjs https://flowforge-api.onrender.com [frontend-url]
+ *   node scripts/smoke-test.mjs https://<project>.vercel.app [frontend-url]
+ * For a single-project Vercel deployment, the app URL is both the API and frontend URL.
  *
  * Exit code 0 = all checks passed. Safe to run against production (creates one throwaway
  * account per run; it is left unverified so it cannot log in anywhere).
  */
 const API = (process.argv[2] ?? '').replace(/\/$/, '');
-const WEB = (process.argv[3] ?? '').replace(/\/$/, '');
+const WEB = (process.argv[3] ?? API).replace(/\/$/, '');
 if (!API) {
-  console.error('Usage: node scripts/smoke-test.mjs <api-base-url> [frontend-url]');
+  console.error('Usage: node scripts/smoke-test.mjs <app-url> [frontend-url]');
   process.exit(2);
 }
 

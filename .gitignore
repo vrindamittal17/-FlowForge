@@ -1,6 +1,9 @@
 # Dependencies
 node_modules/
 
+# Vercel local project metadata and build cache
+.vercel/
+
 # Build output
 dist/
 build/
