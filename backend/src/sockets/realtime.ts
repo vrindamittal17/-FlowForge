@@ -1,16 +1,7 @@
 import type { Server } from 'socket.io';
 import { env } from '../config/env';
 
-// Keep the Redis client/adapter types behind a narrow boundary. Their deeply
-// generic declaration graphs slow the backend TypeScript build significantly;
-// runtime API compatibility is covered by the pinned redis/adapter packages.
-const { createAdapter } = require('@socket.io/redis-adapter') as {
-  createAdapter: (publisher: any, subscriber: any) => any;
-};
-const { createClient } = require('redis') as {
-  createClient: (options: { url: string }) => any;
-};
-
+// Redis is optional on Vercel. Load its packages only when REDIS_URL is set.
 let ioRef: Server | null = null;
 let adapterFor: Server | null = null;
 let adapterPromise: Promise<void> | null = null;
@@ -27,6 +18,14 @@ function configureRedisAdapter(io: Server): Promise<void> {
     }
     return Promise.resolve();
   }
+
+  // These dependencies are needed only when a Redis URL is configured.
+  const { createAdapter } = require('@socket.io/redis-adapter') as {
+    createAdapter: (publisher: any, subscriber: any) => any;
+  };
+  const { createClient } = require('redis') as {
+    createClient: (options: { url: string }) => any;
+  };
 
   if (adapterFor === io && adapterAttached) return Promise.resolve();
   if (adapterFor === io && adapterPromise) return adapterPromise;
